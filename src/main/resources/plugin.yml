@@ -1,0 +1,30 @@
+name: LobbyManager
+version: "${version}"
+main: com.eren.lobbymanager.LobbyManagerPlugin
+api-version: "1.21"
+folia-supported: true
+author: eren
+description: Multi-lobby manager with GUI and configurable storage.
+
+commands:
+  lobby:
+    description: Open the lobby selector or teleport to a named lobby.
+    usage: /lobby [name]
+  spawn:
+    description: Teleport to the configured spawn.
+    usage: /spawn
+  lm:
+    description: Main LobbyManager administration command.
+    usage: /lm <setspawn|reload|info|admin|support>
+    aliases: [lobbymanager]
+
+permissions:
+  lobbymanager.admin:
+    description: Allows full access to LobbyManager admin tools.
+    default: op
+  lobbymanager.spawn:
+    description: Allows using /spawn.
+    default: true
+  lobbymanager.lobby:
+    description: Allows opening the lobby menu and using /lobby.
+    default: true

@@ -1,0 +1,47 @@
+storage:
+  type: sqlite
+  sqlite-file: lobbymanager.db
+  mysql:
+    host: localhost
+    port: 3306
+    database: lobbymanager
+    username: root
+    password: change-me
+    parameters: "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+
+gui:
+  lobby-title: "&8Lobby Selector"
+  admin-title: "&8Lobby Manager"
+  editor-title: "&8Edit Lobby: &f{name}"
+  default-icon: COMPASS
+
+behavior:
+  enable-direct-lobby-command: true
+
+metrics:
+  enabled: true
+
+messages:
+  prefix: "&6LobbyManager &8» &r"
+  no-permission: "&cYou do not have permission to do that."
+  players-only: "&cOnly players can use this command."
+  spawn-not-set: "&cSpawn has not been set yet."
+  lobby-not-found: "&cThat lobby does not exist."
+  lobby-hidden: "&cThat lobby is not available."
+  teleported-spawn: "&aTeleported to spawn."
+  teleported-lobby: "&aTeleported to lobby &f{lobby}&a."
+  spawn-saved: "&aSpawn location saved."
+  lobby-created: "&aCreated lobby &f{name}&a."
+  lobby-deleted: "&cDeleted lobby &f{name}&c."
+  lobby-updated: "&aUpdated lobby &f{name}&a."
+  config-reloaded: "&aLobbyManager configuration reloaded."
+  type-cancel: "&7Type your response in chat or type &fcancel &7to stop."
+  prompt-create-lobby: "&eEnter a unique lobby id in chat."
+  prompt-display-name: "&eEnter a new display name in chat."
+  prompt-icon: "&eEnter a valid Material name in chat, like &fCOMPASS&e."
+  action-cancelled: "&7Action cancelled."
+  invalid-material: "&cThat material is not valid."
+  invalid-name: "&cLobby ids must be lowercase letters, numbers, underscores, or hyphens."
+  spawn-fallback: "&eSaved lobby was unavailable, so you were sent to spawn."
+  support: "&bSupport: &fhttps://discord.gg/MwjpYSA5jg"
+  delete-confirm: "&eClick delete again to confirm removing &f{name}&e."
