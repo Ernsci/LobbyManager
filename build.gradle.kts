@@ -14,6 +14,7 @@ java {
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
 }
 
 configurations.compileClasspath {
@@ -28,6 +29,7 @@ configurations.testRuntimeClasspath {
 
 dependencies {
     compileOnly(libs.paper.api)
+    compileOnly("me.clip:placeholderapi:2.11.6")
 
     implementation(libs.sqlite.jdbc)
     runtimeOnly(libs.mysql.connector)

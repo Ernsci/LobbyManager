@@ -27,6 +27,7 @@ public final class LobbyService {
     private PluginSettings settings;
     private volatile SerializedLocation spawn;
     private final Map<String, Lobby> lobbies = new LinkedHashMap<>();
+    private final Map<UUID, String> lastLobbyByPlayer = new java.util.concurrent.ConcurrentHashMap<>();
 
     public LobbyService(LobbyManagerPlugin plugin, StorageProvider storageProvider, PluginSettings settings) {
         this.plugin = plugin;
@@ -178,7 +179,23 @@ public final class LobbyService {
             }));
     }
 
+    public synchronized Optional<Lobby> findNearestLobby(Location location) {
+        if (location == null || location.getWorld() == null) {
+            return Optional.empty();
+        }
+        return lobbies.values().stream()
+            .filter(lobby -> lobby.location().world().equalsIgnoreCase(location.getWorld().getName()))
+            .min(Comparator.comparingDouble(lobby -> {
+                Location target = lobby.location().toLocation();
+                if (target == null || target.getWorld() == null || !target.getWorld().equals(location.getWorld())) {
+                    return Double.MAX_VALUE;
+                }
+                return target.distanceSquared(location);
+            }));
+    }
+
     public CompletableFuture<Void> markReturnLobby(UUID playerId, String lobbyId) {
+        lastLobbyByPlayer.put(playerId, lobbyId);
         return storageProvider.runAsync(() -> storageProvider.playerStateRepository().saveReturnLobby(playerId, lobbyId));
     }
 
@@ -189,15 +206,23 @@ public final class LobbyService {
                 storageProvider.playerStateRepository().clearReturnLobby(playerId);
             }
             return lobbyId;
+        }).thenApply(result -> {
+            result.ifPresent(id -> lastLobbyByPlayer.put(playerId, id));
+            return result;
         });
     }
 
     public CompletableFuture<Void> clearReturnLobby(UUID playerId) {
+        lastLobbyByPlayer.remove(playerId);
         return storageProvider.runAsync(() -> storageProvider.playerStateRepository().clearReturnLobby(playerId));
     }
 
     public String storageDescription() {
         return storageProvider.description();
+    }
+
+    public String playerLobbyId(UUID playerId) {
+        return lastLobbyByPlayer.get(playerId);
     }
 
     public Material defaultIcon() {
