@@ -3,7 +3,6 @@ package com.eren.lobbymanager.command;
 import com.eren.lobbymanager.LobbyManagerPlugin;
 import com.eren.lobbymanager.gui.MenuFactory;
 import com.eren.lobbymanager.model.Lobby;
-import com.eren.lobbymanager.util.SchedulerCompat;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -58,10 +57,8 @@ public final class LobbyCommand implements CommandExecutor, TabCompleter {
             plugin.messages().send(player, "lobby-not-found", "&cThat lobby does not exist.");
             return true;
         }
-        SchedulerCompat.runAtEntity(plugin, player, () -> {
-            player.teleportAsync(lobby.location().toLocation());
-            plugin.messages().send(player, "teleported-lobby", "&aTeleported to lobby &f{lobby}&a.", Map.of("lobby", lobby.displayName()));
-        });
+        plugin.teleportService().teleport(player, lobby.location().toLocation(), "teleported-lobby",
+            "&aTeleported to lobby &f{lobby}&a.", Map.of("lobby", lobby.displayName()));
         return true;
     }
 

@@ -1,7 +1,6 @@
 package com.eren.lobbymanager.command;
 
 import com.eren.lobbymanager.LobbyManagerPlugin;
-import com.eren.lobbymanager.util.SchedulerCompat;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -10,6 +9,7 @@ import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 public final class SpawnCommand implements CommandExecutor, TabCompleter {
 
@@ -34,10 +34,7 @@ public final class SpawnCommand implements CommandExecutor, TabCompleter {
             plugin.messages().send(player, "spawn-not-set", "&cSpawn has not been set yet.");
             return true;
         }
-        SchedulerCompat.runAtEntity(plugin, player, () -> {
-            player.teleportAsync(spawn);
-            plugin.messages().send(player, "teleported-spawn", "&aTeleported to spawn.");
-        });
+        plugin.teleportService().teleport(player, spawn, "teleported-spawn", "&aTeleported to spawn.", Map.of());
         return true;
     }
 

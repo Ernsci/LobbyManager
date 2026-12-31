@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -55,17 +56,20 @@ public final class SchedulerCompat {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, task);
     }
 
-    public static void runLater(Plugin plugin, Runnable task, long delayTicks) {
+    public static Object runGlobalLater(Plugin plugin, Runnable task, long delayTicks) {
         if (FOLIA) {
             try {
                 Object scheduler = Bukkit.class.getMethod("getGlobalRegionScheduler").invoke(null);
-                scheduler.getClass().getMethod("runDelayed", Plugin.class, Consumer.class, long.class)
+                return scheduler.getClass().getMethod("runDelayed", Plugin.class, Consumer.class, long.class)
                     .invoke(scheduler, plugin, (Consumer<Object>) scheduledTask -> task.run(), delayTicks);
-                return;
             } catch (Throwable ignored) {
             }
         }
-        Bukkit.getScheduler().runTaskLater(plugin, task, delayTicks);
+        return Bukkit.getScheduler().runTaskLater(plugin, task, delayTicks);
+    }
+
+    public static void runLater(Plugin plugin, Runnable task, long delayTicks) {
+        runGlobalLater(plugin, task, delayTicks);
     }
 
     public static void runTimerAsync(Plugin plugin, Runnable task, long delayTicks, long periodTicks) {
@@ -97,6 +101,18 @@ public final class SchedulerCompat {
         Bukkit.getScheduler().runTask(plugin, task);
     }
 
+    public static Object runAtEntityTimer(Plugin plugin, Entity entity, Runnable task, long delayTicks, long periodTicks) {
+        if (FOLIA) {
+            try {
+                Object scheduler = entity.getClass().getMethod("getScheduler").invoke(entity);
+                return scheduler.getClass().getMethod("runAtFixedRate", Plugin.class, Consumer.class, Runnable.class, long.class, long.class)
+                    .invoke(scheduler, plugin, (Consumer<Object>) scheduledTask -> task.run(), null, delayTicks, periodTicks);
+            } catch (Throwable ignored) {
+            }
+        }
+        return Bukkit.getScheduler().runTaskTimer(plugin, task, delayTicks, periodTicks);
+    }
+
     public static void runAtLocation(Plugin plugin, Location location, Runnable task) {
         if (FOLIA && location.getWorld() != null) {
             try {
@@ -108,6 +124,20 @@ public final class SchedulerCompat {
             }
         }
         Bukkit.getScheduler().runTask(plugin, task);
+    }
+
+    public static void cancelTask(Object taskHandle) {
+        if (taskHandle == null) {
+            return;
+        }
+        if (taskHandle instanceof BukkitTask bukkitTask) {
+            bukkitTask.cancel();
+            return;
+        }
+        try {
+            taskHandle.getClass().getMethod("cancel").invoke(taskHandle);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void cancelTasks(Plugin plugin) {
