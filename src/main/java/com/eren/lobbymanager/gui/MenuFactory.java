@@ -7,13 +7,17 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 public final class MenuFactory {
 
@@ -37,19 +41,28 @@ public final class MenuFactory {
         this.lobbyIdKey = new NamespacedKey(plugin, "lobby-id");
     }
 
-    public Inventory buildLobbySelector() {
+    public Inventory buildLobbySelector(Player player) {
         LobbySelectorHolder holder = new LobbySelectorHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 54, title(plugin.settings().lobbyTitle()));
+        Inventory inventory = Bukkit.createInventory(holder, plugin.settings().selectorSize(), title(plugin.settings().lobbyTitle()));
         holder.setInventory(inventory);
-        fillBorder(inventory);
-        List<Lobby> lobbies = plugin.lobbyService().visibleLobbies();
+        fill(inventory);
+
+        List<Lobby> lobbies = getOrderedLobbies(player != null && player.hasPermission("lobbymanager.admin") && plugin.settings().showHiddenToAdmin());
         int slot = 10;
         for (Lobby lobby : lobbies) {
-            inventory.setItem(slot, actionItem(lobby.icon(), lobby.displayName(), List.of(
-                "&7Click to teleport",
-                "&8ID: &f" + lobby.id()
-            ), ACTION_TELEPORT, lobby.id()));
-            slot = nextGridSlot(slot);
+            if (slot >= inventory.getSize() - 9) {
+                break;
+            }
+            boolean locked = player != null && player.isPermissionSet("lobbymanager.lobby." + lobby.id()) && !player.hasPermission("lobbymanager.lobby." + lobby.id()) && !player.hasPermission("lobbymanager.admin");
+            String statusLine = locked ? "&cLocked for your rank" : "&7Click to teleport";
+            String visibility = lobby.visible() ? "&aYes" : "&cNo";
+            List<String> lore = resolveLore(plugin.settings().selectorItemLore(), lobby, statusLine, visibility);
+            if (lore.isEmpty()) {
+                lore = List.of(statusLine, "&8ID: &f" + lobby.id(), "&7Visible: " + visibility);
+            }
+            String name = resolve(plugin.settings().selectorItemNameFormat(), lobby, statusLine, visibility);
+            inventory.setItem(slot, actionItem(lobby.icon(), name, lore, ACTION_TELEPORT, lobby.id()));
+            slot = nextGridSlot(slot, inventory.getSize());
             if (slot == -1) {
                 break;
             }
@@ -57,24 +70,33 @@ public final class MenuFactory {
         return inventory;
     }
 
+    public Inventory buildLobbySelector() {
+        return buildLobbySelector(null);
+    }
+
     public Inventory buildAdminPanel() {
         AdminPanelHolder holder = new AdminPanelHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 54, title(plugin.settings().adminTitle()));
+        Inventory inventory = Bukkit.createInventory(holder, plugin.settings().adminSize(), title(plugin.settings().adminTitle()));
         holder.setInventory(inventory);
-        fillBorder(inventory);
-        inventory.setItem(49, actionItem(Material.ANVIL, "&aCreate Lobby", List.of(
+        fill(inventory);
+        inventory.setItem(Math.min(49, inventory.getSize() - 5), actionItem(Material.ANVIL, "&aCreate Lobby", List.of(
             "&7Create a new named lobby",
             "&7using a quick chat prompt"
         ), ACTION_CREATE, null));
 
         int slot = 10;
-        for (Lobby lobby : plugin.lobbyService().allLobbies()) {
-            inventory.setItem(slot, actionItem(lobby.icon(), "&f" + lobby.displayName(), List.of(
-                "&8ID: &f" + lobby.id(),
-                "&7Visible: " + (lobby.visible() ? "&aYes" : "&cNo"),
-                "&eClick to manage"
-            ), ACTION_OPEN_EDITOR, lobby.id()));
-            slot = nextGridSlot(slot);
+        for (Lobby lobby : getOrderedLobbies(true)) {
+            if (slot >= inventory.getSize() - 9) {
+                break;
+            }
+            String visibility = lobby.visible() ? "&aYes" : "&cNo";
+            List<String> lore = resolveLore(plugin.settings().adminItemLore(), lobby, "&7Click to teleport", visibility);
+            if (lore.isEmpty()) {
+                lore = List.of("&8ID: &f" + lobby.id(), "&7Visible: " + visibility, "&eClick to manage");
+            }
+            String name = resolve(plugin.settings().adminItemNameFormat(), lobby, "&7Click to teleport", visibility);
+            inventory.setItem(slot, actionItem(lobby.icon(), name, lore, ACTION_OPEN_EDITOR, lobby.id()));
+            slot = nextGridSlot(slot, inventory.getSize());
             if (slot == -1) {
                 break;
             }
@@ -87,7 +109,7 @@ public final class MenuFactory {
         String titleText = plugin.settings().editorTitle().replace("{name}", safe(lobby.displayName()));
         Inventory inventory = Bukkit.createInventory(holder, 27, title(titleText));
         holder.setInventory(inventory);
-        fillBorder(inventory);
+        fill(inventory);
         inventory.setItem(10, actionItem(Material.ENDER_PEARL, "&bSet Location", List.of(
             "&7Save your current position",
             "&7as this lobby's teleport point"
@@ -102,12 +124,12 @@ public final class MenuFactory {
         ), ACTION_SET_ICON, lobby.id()));
         inventory.setItem(14, actionItem(lobby.visible() ? Material.LIME_DYE : Material.GRAY_DYE, "&aToggle Visibility", List.of(
             "&7Current: " + (lobby.visible() ? "&aVisible" : "&cHidden"),
-            "&7Hidden lobbies are removed from",
-            "&7the player selector"
+            "&7Hidden lobbies are removed",
+            "&7from the player selector"
         ), ACTION_TOGGLE_VISIBILITY, lobby.id()));
         inventory.setItem(15, actionItem(Material.REDSTONE_TORCH, "&cDelete Lobby", List.of(
             "&7Remove this lobby entry",
-            "&7from storage immediately"
+            "&7from storage"
         ), ACTION_DELETE, lobby.id()));
         inventory.setItem(16, actionItem(Material.COMPASS, "&fBack", List.of(
             "&7Return to the admin panel"
@@ -129,6 +151,17 @@ public final class MenuFactory {
         return itemStack.getItemMeta().getPersistentDataContainer().get(lobbyIdKey, PersistentDataType.STRING);
     }
 
+    private List<Lobby> getOrderedLobbies(boolean includeHidden) {
+        List<Lobby> lobbies = new ArrayList<>(includeHidden ? plugin.lobbyService().allLobbies() : plugin.lobbyService().visibleLobbies());
+        String order = plugin.settings().lobbyOrder();
+        if ("NAME".equalsIgnoreCase(order)) {
+            lobbies.sort(Comparator.comparing(l -> l.displayName().toLowerCase()));
+        } else {
+            lobbies.sort(Comparator.comparing(Lobby::id));
+        }
+        return lobbies;
+    }
+
     private ItemStack actionItem(Material material, String name, List<String> lore, String action, String lobbyId) {
         ItemStack itemStack = new ItemStack(material);
         ItemMeta itemMeta = itemStack.getItemMeta();
@@ -143,25 +176,49 @@ public final class MenuFactory {
         return itemStack;
     }
 
-    private void fillBorder(Inventory inventory) {
-        ItemStack filler = new ItemStack(Material.BLACK_STAINED_GLASS_PANE);
+    private void fill(Inventory inventory) {
+        ItemStack filler = new ItemStack(plugin.settings().fillerMaterial());
         ItemMeta meta = filler.getItemMeta();
         meta.displayName(Component.space());
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         filler.setItemMeta(meta);
         for (int i = 0; i < inventory.getSize(); i++) {
-            if (i < 9 || i >= inventory.getSize() - 9 || i % 9 == 0 || i % 9 == 8) {
+            if (plugin.settings().fillEmptySlots() || i < 9 || i >= inventory.getSize() - 9 || i % 9 == 0 || i % 9 == 8) {
                 inventory.setItem(i, filler);
             }
         }
     }
 
-    private int nextGridSlot(int current) {
+    private int nextGridSlot(int current, int size) {
         int next = current + 1;
         if (next % 9 == 8) {
             next += 2;
         }
-        return next >= 44 ? -1 : next;
+        int last = size - 10;
+        return next > last ? -1 : next;
+    }
+
+    private List<String> resolveLore(List<String> lines, Lobby lobby, String statusLine, String visibility) {
+        if (lines == null || lines.isEmpty()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String line : lines) {
+            out.add(resolve(line, lobby, statusLine, visibility));
+        }
+        return out;
+    }
+
+    private String resolve(String text, Lobby lobby, String statusLine, String visibility) {
+        if (text == null) {
+            return "";
+        }
+        return text
+            .replace("{id}", lobby.id())
+            .replace("{display_name}", safe(lobby.displayName()))
+            .replace("{name}", safe(lobby.displayName()))
+            .replace("{visibility}", visibility)
+            .replace("{status_line}", statusLine);
     }
 
     private Component title(String text) {

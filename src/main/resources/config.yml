@@ -1,3 +1,5 @@
+config-version: 2
+
 storage:
   type: sqlite
   sqlite-file: lobbymanager.db
@@ -13,10 +15,45 @@ gui:
   lobby-title: "&8Lobby Selector"
   admin-title: "&8Lobby Manager"
   editor-title: "&8Edit Lobby: &f{name}"
+  selector-size: 54
+  admin-size: 54
   default-icon: COMPASS
+  filler-material: GRAY_STAINED_GLASS_PANE
+  fill-empty-slots: false
+  show-hidden-to-admin: true
+  lobby-order: ID
+  click-sound:
+    enabled: true
+    name: UI_BUTTON_CLICK
+    volume: 1.0
+    pitch: 1.0
+  selector-item-name: "{display_name}"
+  selector-item-lore:
+    - "{status_line}"
+    - "&8ID: &f{id}"
+    - "&7Visible: {visibility}"
+  admin-item-name: "&f{display_name}"
+  admin-item-lore:
+    - "&8ID: &f{id}"
+    - "&7Visible: {visibility}"
+    - "&eClick to manage"
 
 behavior:
   enable-direct-lobby-command: true
+  teleport-on-join: true
+  give-selector-on-join: true
+  selector-slot: 4
+  void-teleport: true
+  respawn-to-spawn: true
+  teleport-cooldown-seconds: 3
+  teleport-warmup-seconds: 0
+  cancel-warmup-on-move: true
+
+selector-item:
+  material: COMPASS
+  name: "&aLobby Selector &7(Right Click)"
+  lore:
+    - "&7Right click to open the lobby selector."
 
 metrics:
   enabled: true
@@ -28,6 +65,7 @@ messages:
   spawn-not-set: "&cSpawn has not been set yet."
   lobby-not-found: "&cThat lobby does not exist."
   lobby-hidden: "&cThat lobby is not available."
+  lobby-no-permission: "&cYou do not have permission to use this lobby."
   teleported-spawn: "&aTeleported to spawn."
   teleported-lobby: "&aTeleported to lobby &f{lobby}&a."
   spawn-saved: "&aSpawn location saved."
@@ -45,3 +83,8 @@ messages:
   spawn-fallback: "&eSaved lobby was unavailable, so you were sent to spawn."
   support: "&bSupport: &fhttps://discord.gg/MwjpYSA5jg"
   delete-confirm: "&eClick delete again to confirm removing &f{name}&e."
+  teleport-cooldown: "&cPlease wait &f{seconds}s &cbefore teleporting again."
+  teleport-warmup: "&eTeleporting in &f{seconds}s&e. Do not move."
+  teleport-cancelled: "&cTeleport cancelled because you moved."
+  lobby-set: "&aSet lobby &f{name} &ato your current location."
+  lobby-removed: "&cRemoved lobby &f{name}&c."
