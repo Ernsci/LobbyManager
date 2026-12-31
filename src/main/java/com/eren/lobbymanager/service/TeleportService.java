@@ -31,7 +31,7 @@ public final class TeleportService {
         long now = System.currentTimeMillis();
         int cooldownSeconds = plugin.settings().teleportCooldownSeconds();
         long readyAt = cooldowns.getOrDefault(uuid, 0L);
-        if (cooldownSeconds > 0 && now < readyAt) {
+        if (cooldownSeconds > 0 && now < readyAt && !player.hasPermission("lobbymanager.bypass.cooldown")) {
             long remaining = Math.max(1L, (readyAt - now + 999L) / 1000L);
             plugin.messages().send(player, "teleport-cooldown", "&cPlease wait &f{seconds}s &cbefore teleporting again.",
                 Map.of("seconds", String.valueOf(remaining)));
